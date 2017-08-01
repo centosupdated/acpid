@@ -8,7 +8,7 @@
 Summary: ACPI Event Daemon
 Name: acpid
 Version: 2.0.19
-Release: 6%{?dist}
+Release: 8%{?dist}
 License: GPLv2+
 Group: System Environment/Daemons
 Source: http://downloads.sourceforge.net/acpid2/%{name}-%{version}.tar.xz
@@ -18,6 +18,8 @@ Source3: acpid.power.conf
 Source4: acpid.power.sh
 Source5: acpid.service
 Source6: acpid.sysconfig
+# backported from upstream
+Patch0: acpid-2.0.19-dynamic-connections.patch
 BuildRoot: %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)
 ExclusiveArch: ia64 x86_64 %{ix86} aarch64
 URL: http://sourceforge.net/projects/acpid2/
@@ -41,7 +43,7 @@ The acpid-sysvinit contains SysV initscript.
 
 %prep
 %setup -q
-
+%patch0 -p1 -b .dynamic-connections
 
 %build
 %configure
@@ -94,18 +96,6 @@ rm -rf %{buildroot}
 %files sysvinit
 %attr(0755,root,root) %{_sysconfdir}/rc.d/init.d/acpid
 
-%pre
-if [ "$1" = "2" ]; then
-	conflist=`ls %{_sysconfdir}/acpi/events/*.conf 2> /dev/null`
-	RETCODE=$?
-	if [ $RETCODE -eq 0 ]; then
-		for i in $conflist; do
-			rmdot=`echo $i | sed 's/.conf/conf/'`
-	 		mv $i $rmdot
-		done
-	fi
-fi
-
 %post
 %systemd_post %{name}.service
 
@@ -115,15 +105,33 @@ fi
 %postun
 %systemd_postun_with_restart %{name}.service
 
+%posttrans
+# automatic name conversion for older customized configs
+for f in %{_sysconfdir}/acpi/events/*.conf
+do
+  [ -f "$f" ] && mv "$f" "${f/%.conf/conf}" &>/dev/null || :
+done
+
 %triggerun -- %{name} < 2.0.10-2
-        /sbin/chkconfig --del acpid >/dev/null 2>&1 || :
-        /bin/systemctl try-restart acpid.service >/dev/null 2>&1 || :
+/sbin/chkconfig --del acpid >/dev/null 2>&1 || :
+/bin/systemctl try-restart acpid.service >/dev/null 2>&1 || :
 
 %triggerpostun -n %{name}-sysvinit -- %{name} < 2.0.10-2
-        /sbin/chkconfig --add acpid >/dev/null 2>&1 || :
+/sbin/chkconfig --add acpid >/dev/null 2>&1 || :
 
 
 %changelog
+* Tue May  9 2017 Jaroslav Škarvada <jskarvad@redhat.com> - 2.0.19-8
+- Fixed conversion scriptlet
+  Resolves: rhbz#1436320
+
+* Tue Mar 21 2017 Jaroslav Škarvada <jskarvad@redhat.com> - 2.0.19-7
+- Switched to dynamic connections (increased max connections from 20 to 1024)
+  Resolves: rhbz#1351999
+- Simplified conversion script and moved it to posttrans to get rid of warnings
+  during upgrade from RHEL-6 to RHEL-7
+  Resolves: rhbz#1086686
+
 * Wed Sep  2 2015 Jaroslav Škarvada <jskarvad@redhat.com> - 2.0.19-6
 - Hardened build
   Resolves: rhbz#1092516
