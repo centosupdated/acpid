@@ -8,7 +8,7 @@
 Summary: ACPI Event Daemon
 Name: acpid
 Version: 2.0.19
-Release: 8%{?dist}
+Release: 9%{?dist}
 License: GPLv2+
 Group: System Environment/Daemons
 Source: http://downloads.sourceforge.net/acpid2/%{name}-%{version}.tar.xz
@@ -20,6 +20,8 @@ Source5: acpid.service
 Source6: acpid.sysconfig
 # backported from upstream
 Patch0: acpid-2.0.19-dynamic-connections.patch
+# https://sourceforge.net/p/acpid2/tickets/14/
+Patch1: acpid-2.0.19-kacpimon-dynamic-connections.patch
 BuildRoot: %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)
 ExclusiveArch: ia64 x86_64 %{ix86} aarch64
 URL: http://sourceforge.net/projects/acpid2/
@@ -44,6 +46,7 @@ The acpid-sysvinit contains SysV initscript.
 %prep
 %setup -q
 %patch0 -p1 -b .dynamic-connections
+%patch1 -p1 -b .kacpimon-dynamic-connections
 
 %build
 %configure
@@ -121,6 +124,11 @@ done
 
 
 %changelog
+* Thu Aug 31 2017 Jaroslav Škarvada <jskarvad@redhat.com> - 2.0.19-9
+- Switched kacpimon to dynamic connections (increased max connections
+  from 20 to 1024)
+  Resolves: rhbz#1450980
+
 * Tue May  9 2017 Jaroslav Škarvada <jskarvad@redhat.com> - 2.0.19-8
 - Fixed conversion scriptlet
   Resolves: rhbz#1436320
